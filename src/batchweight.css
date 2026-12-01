@@ -1,0 +1,101 @@
+/* BatchWeight additions to the original MixControl layout and components. */
+.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.bw-filters{flex-wrap:wrap;align-items:center;gap:10px}
+.filter-input{height:38px;border:1px solid #dce1e7;border-radius:6px;padding:8px 12px;width:120px;background:white;font-size:14px}
+.range-filter{position:relative}.range-filter summary{list-style:none;cursor:pointer}.range-filter .date-popover{right:0;top:42px;min-width:320px;max-height:65vh;overflow:auto}
+.range-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
+.range-filter strong{font-size:14px;color:#616e7e}
+.comment-cell{max-width:240px;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-form fieldset{border:0;padding:0;min-width:0}
+textarea{display:block;width:100%;margin-top:8px;min-height:90px;padding:10px 12px;border:1px solid #dce1e7;border-radius:6px;font:inherit;resize:vertical;color:#3c4958}
+.field-error,label .field-error{color:#a34435;font-size:13px}
+.record-form .form-grid>div>small{display:block;margin-top:6px;font-size:13px;color:#7f8995}
+button:disabled{opacity:.5;cursor:not-allowed}
+.import-file{margin:24px 0}.import-errors{max-height:320px}.import-errors td{white-space:normal;min-width:80px}
+.modal{width:640px}.modal table{font-size:14px}.modal-subtitle{font-size:14px}.modal-buttons{flex-wrap:wrap}
+table{font-size:14px}th button{font-size:13px}th{font-size:13px}.date-cell{font-size:14px}.badge{font-size:13px}
+.sup-cell{font-family:Consolas,monospace;font-weight:600}.table-footer{font-size:13px}.stat-description{font-size:13px}
+label,label input,label select,.button{font-size:14px}.norm-preview,.result-preview{font-size:14px}
+.norm-preview small{font-size:13px}.library-note{font-size:14px}.page-heading p{font-size:14px}
+.brand{font-size:24px}.profile small{font-size:13px}.mixture-picker-popup p{padding:14px}
+.mixture-picker-compact .mixture-picker-trigger{max-width:250px}.mixture-picker-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mixture-picker-popup [aria-selected="true"]{background:#e8eef6;font-weight:600}
+@media(max-width:900px){.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.stats-grid{grid-template-columns:1fr}.toolbar .button{font-size:13px}.range-filter .date-popover{left:0;right:auto;min-width:270px}.modal{padding:22px}.form-grid{grid-template-columns:1fr}.span-2{grid-column:span 1}.table-panel-heading{gap:12px;flex-wrap:wrap}}
+/* Reuse MixControl table/filter structure; BatchWeight-specific alignment. */
+.journal-filter-bar{justify-content:space-between;gap:18px;flex-wrap:wrap}
+.journal-filter-bar>.search{flex:0 1 266px;min-width:200px}
+.journal-filter-bar .filter-controls{margin-left:auto;flex-wrap:wrap}
+.journal-filter-bar .filter-step{width:130px}
+.journal-filter-bar .filter-controls select{height:41px;font-size:13px;border-radius:6px;background:#fff}
+.journal-filter-bar .filter-controls .filter-result{width:210px}
+.journal-filter-bar .filter-controls .filter-mixture{width:190px}
+.journal-filter-bar .filter-button,.journal-filter-bar .mixture-picker-trigger{height:41px;font-size:13px;white-space:nowrap}
+.journal-filter-bar .mixture-picker-label{display:none}
+.journal-filter-bar .clear-all{font-size:13px;white-space:nowrap}
+.journal-table table th,.journal-table table td{text-align:center}
+.journal-table th button{justify-content:center;margin:auto}
+.journal-table th:nth-child(9),.journal-table td:nth-child(9){text-align:left}
+.journal-table th:nth-child(9) button{margin:0;justify-content:flex-start}
+.journal-table .row-actions,.mixture-table .row-actions{justify-content:center}
+.library-toolbar{display:flex;justify-content:flex-end;gap:10px;margin:14px 0 16px}
+.mixture-table td:not(:first-child),.mixture-table th:not(:first-child){text-align:center}
+.delete-warning{background:#fff5ef;border:1px solid #f1c8b6;color:#b65537;padding:16px 14px;border-radius:6px;margin-top:18px}
+.delete-count{margin:8px 0 20px}.delete-confirm{display:block;font-weight:600;color:#6b7b8d;font-size:13px}
+.delete-confirm input{display:block;width:100%;margin-top:10px}
+.modal .field-error{display:block;margin-top:6px;font-size:12px;color:#dc4949}
+@media(max-width:900px){.journal-filter-bar .filter-controls{margin-left:0;justify-content:flex-start}}
+/* Summary cards and table navigation follow the reference screenshots. */
+.summary-cards{gap:22px}
+.summary-cards .stat{min-height:161px;padding:26px 24px 24px;border:1px solid #e1e5eb;border-radius:10px;box-shadow:none}
+.summary-cards .stat-title{font-size:13px;font-weight:400;color:#657995;line-height:20px}
+.summary-cards .stat-title svg{color:#9ba6b7;stroke-width:1.6}
+.summary-cards .stat-value{margin-top:14px;font-size:36px;font-weight:600;line-height:1.15;letter-spacing:-.7px;color:#213b5d;gap:10px}
+.summary-cards .stat.good .stat-value{color:#1b806e}
+.summary-cards .stat.bad .stat-value{color:#c95f58}
+.summary-cards .stat-value>span{font-size:9px;font-weight:400;line-height:16px;padding:0 6px;border-radius:3px;letter-spacing:0}
+.summary-cards .stat.good .stat-value>span{background:#edf8f3;color:#258e7e}
+.summary-cards .stat.bad .stat-value>span{background:#fff1f0;color:#d36d64}
+.summary-cards .stat-description{margin-top:18px;font-size:12px;font-weight:400;color:#98a1ae;line-height:18px;gap:6px}
+.summary-cards .stat-description i{width:4px;height:4px;background:#c1c8d2}
+.summary-cards .stat.good .stat-description i{background:#6dbb9c}
+.summary-cards .stat.bad .stat-description i{background:#de9a94}
+.table-footer{min-height:64px;padding:16px 21px;color:#99a3b2;font-size:12px}
+.table-footer .pagination>span:first-child{margin-right:14px;color:#99a3b2;font-size:12px}
+.table-footer .pagination .page-number{display:grid;place-items:center;min-width:30px;min-height:30px;font-size:12px}
+.table-footer .pagination button{width:30px;height:30px;min-width:30px;min-height:30px;background:#fff}
+@media(max-width:600px){.summary-cards{gap:12px}.summary-cards .stat{min-height:145px;padding:22px}.table-footer{padding:14px;gap:10px;flex-wrap:wrap}.table-footer .pagination>span:first-child{display:inline;margin-right:5px;font-size:11px}}
+.help-trigger{height:40px;padding:0 14px;white-space:nowrap;gap:7px;font-size:13px;font-weight:400}
+.topbar-right{flex-wrap:wrap;gap:14px}
+.user-guide{max-height:min(65vh,680px);overflow:auto;padding-right:10px;margin-top:22px;overscroll-behavior:contain}
+.user-guide section+section{margin-top:22px}.user-guide h3{font-size:16px;color:#243b5a;margin-bottom:10px}.user-guide ol{margin:0;padding-left:23px}.user-guide li{color:#62728a;font-size:14px;line-height:1.75;margin:7px 0}
+.profile-form{max-width:740px;width:100%}.profile-form fieldset{margin:0;padding:0;border:0;min-width:0}.profile-form label{margin:16px 0}.profile-form .password-field{margin:16px 0}.profile-form .form-grid{margin:0}.profile-form .form-grid .password-field{min-width:0}.profile-form .form-info{margin:15px 0}
+@media(max-width:600px){.topbar-right{gap:8px}.help-trigger{font-size:12px;padding:0 10px}.help-trigger svg{display:none}.user-guide{max-height:60vh}.user-guide li{font-size:13px}}
+.import-summary{margin:14px 0;color:#435b78;line-height:1.6}
+.import-plan{margin:14px 0;border:1px solid #e1e6ed;border-radius:7px;overflow:hidden}
+.import-plan summary{padding:12px 14px;cursor:pointer;background:#f7f9fc;color:#314b70;font-weight:600}
+.import-plan .import-changes{max-height:350px;overflow:auto}
+.import-plan table{width:100%;min-width:0}.import-plan th,.import-plan td{white-space:normal;vertical-align:top;padding:12px;font-size:12px}
+.import-plan td:first-child{width:55px}.import-plan td:nth-child(2){min-width:135px;width:180px}
+.import-plan code{display:block;overflow-wrap:anywhere;white-space:normal;font-size:11px;color:#667791;margin-bottom:8px}
+.import-plan ul{padding:0;margin:0;list-style:none}.import-plan li+li{margin-top:10px}.import-plan li strong{display:block;margin-bottom:4px;color:#51627a}
+.import-before{color:#8e6970;white-space:pre-wrap;overflow-wrap:anywhere}.import-after{color:#227c62;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Width overrides apply only to import and help dialogs. */
+.modal.import-modal{width:1000px;max-width:100%}
+.modal.help-modal{width:85vw;max-width:100%}
+.import-instructions{margin:18px 0;padding-left:24px;line-height:1.75;list-style-type:decimal}
+.import-instructions li{padding-left:3px;margin:6px 0}
+/* Numbered import instructions are stacked, not laid out as flex columns. */
+.modal.import-modal .import-instructions{display:block;padding:14px 18px 14px 34px}
+.modal.import-modal .import-instructions>li{display:list-item;width:auto;margin:5px 0;padding-left:3px}
+/* Shared validation text, including the mixture step prerequisite hint. */
+.modal .field-error,
+.modal .record-form .field-error{
+ display:block;
+ margin-top:6px;
+ color:#c24f48;
+ font-size:12px;
+ font-weight:400;
+ line-height:1.5;
+}

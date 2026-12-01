@@ -1,0 +1,14 @@
+import {useState,type FormEvent} from 'react';
+import {PasswordField} from './PasswordField';
+import {api} from './api';
+import {useAuth} from './auth';
+import {can} from '../shared/permissions';
+import type {User} from '../shared/domain';
+export function AccountSettings(){
+ const {user,refresh,endSession}=useAuth();
+ const [login,setLogin]=useState(user.login),[name,setName]=useState(user.name),[currentPassword,setCurrentPassword]=useState(''),[password,setPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ if(!can(user,'profile.edit'))return <p role="alert">Настройки профиля недоступны для вашей роли.</p>;
+ const mismatch=password!==confirmPassword;
+ async function submit(e:FormEvent){e.preventDefault();if(busy||mismatch)return;setBusy(true);setError('');setNotice('');try{const result=await api<{user:User;reauthenticate:boolean}>('/auth/profile',{method:'PUT',body:JSON.stringify({login,name,currentPassword,password,confirmPassword})});if(result.reauthenticate){endSession('Учётные данные изменены. Войдите снова.');return}await refresh();setCurrentPassword('');setPassword('');setConfirmPassword('');setNotice('Профиль сохранён')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ return <form className="auth-card account-form profile-form" onSubmit={submit}><h2>Настройки профиля</h2><p>Измените свои данные. Для сохранения подтвердите текущий пароль.</p><fieldset disabled={busy}><label>Отображаемое имя<input required autoComplete="name" maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label><label>Логин<input required autoComplete="username" minLength={3} maxLength={64} pattern="[A-Za-z0-9._\-]{3,64}" value={login} onChange={e=>setLogin(e.target.value)}/></label><PasswordField label="Текущий пароль" required autoComplete="current-password" minLength={4} maxLength={128} value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/><div className="form-grid"><PasswordField label="Новый пароль" autoComplete="new-password" minLength={4} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/><PasswordField label="Подтвердите новый пароль" autoComplete="new-password" minLength={4} maxLength={128} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></div><p className="form-info">Оставьте оба поля нового пароля пустыми, чтобы сохранить прежний пароль. Изменение логина или пароля потребует повторного входа.</p>{mismatch&&<p className="form-error" role="alert">Новый пароль и подтверждение не совпадают</p>}</fieldset>{error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}<button className="button primary" disabled={busy||mismatch||!name.trim()||!login.trim()||!currentPassword}>{busy?'Сохранение…':'Сохранить изменения'}</button></form>
+}

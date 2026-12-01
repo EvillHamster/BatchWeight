@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import ExcelJS from 'exceljs';
+const dir=await mkdtemp(join(tmpdir(),'batchweight-upsert-')),port=3047,base='http://127.0.0.1:'+port+'/api';let cookie='',output='';
+const child=spawn(process.execPath,['node_modules/tsx/dist/cli.mjs','scripts/test-react-server.mjs'],{env:{...process.env,PORT:String(port),BATCHWEIGHT_TEST_DATA:dir},stdio:['ignore','pipe','pipe']});child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);
+async function request(path,method='GET',body,status=200){const r=await fetch(base+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'})},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});const type=r.headers.get('content-type')||'',value=r.status===204?null:type.includes('json')?await r.json():Buffer.from(await r.arrayBuffer());assert.equal(r.status,status,method+' '+path+' '+(Buffer.isBuffer(value)?type:JSON.stringify(value)));if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return value}
+const bytes=async b=>Buffer.from(await b.xlsx.writeBuffer());
+try{
+ let ready=false;for(let i=0;i<120;i++){if(child.exitCode!==null)throw Error(output);try{await request('/health');ready=true;break}catch{}await new Promise(r=>setTimeout(r,150))}assert.ok(ready,output);
+ await request('/auth/setup','POST',{login:'keyuser',name:'Test Keyuser',password:'test-password'},201);const mixture=await request('/mixtures','POST',{name:'TEST-UPDATES'},201);
+ const draft={date:'2026-12-01',sup:'0011223',step:'M1',mixtureId:mixture.id,mms:'100',sheet:'108',comments:'old'};
+ const target=await request('/records','POST',draft,201),sameSup=await request('/records','POST',{...draft,sheet:'95',comments:'same SUP, separate ID'},201),outside=await request('/records','POST',{...draft,sup:'7654321',comments:'outside file'},201);
+ const exported=new ExcelJS.Workbook();await exported.xlsx.load(await request('/records/export'));const source=exported.worksheets[0];assert.equal(source.getCell('J1').value,'ID');let values;source.eachRow((row,n)=>{if(n>1&&row.getCell(10).value===target.id)values=row.values.slice(1)});assert.ok(values);
+ values[5]='109.2';values[8]='changed by Excel';values[0]='2026-11-30';const newId=randomUUID();
+ const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Journal');sheet.addRow(source.getRow(1).values.slice(1));sheet.addRow(values);sheet.addRow([...values.slice(0,9),newId]);
+ let preview=await request('/records/import/preview','POST',await bytes(book));assert.equal(preview.updated,1);assert.equal(preview.created,1);assert.equal(preview.unchanged,0);assert.ok(preview.items.find(i=>i.id===target.id).changes.some(c=>c.field==='Вес согласно сопроводительному листу'&&c.before==='108'&&c.after==='109.2'));
+ let result=await request('/records/import/confirm','POST',{id:preview.id});assert.deepEqual([result.updated,result.created,result.unchanged],[1,1,0]);assert.equal(result.blocked.length,2);
+ let rows=(await request('/records')).records;assert.equal(rows.length,4);let changed=rows.find(r=>r.id===target.id);assert.equal(changed.sheet,'109.2');assert.equal(changed.comments,'changed by Excel');assert.equal(changed.date,'2026-11-30');assert.equal(changed.version,2);assert.equal(changed.createdBy,target.createdBy);assert.deepEqual(rows.find(r=>r.id===sameSup.id),sameSup);assert.deepEqual(rows.find(r=>r.id===outside.id),outside);assert.ok(rows.some(r=>r.id===newId));
+ preview=await request('/records/import/preview','POST',await bytes(book));assert.deepEqual([preview.updated,preview.created,preview.unchanged],[0,0,2]);result=await request('/records/import/confirm','POST',{id:preview.id});assert.equal(result.count,0);assert.equal(result.blocked.length,0);assert.equal((await request('/records')).records.find(r=>r.id===target.id).version,2);
+ // No partial insert if another row's target changes after preview.
+ const stagedId=randomUUID(),stale=new ExcelJS.Workbook(),st=stale.addWorksheet('Journal');st.addRow(source.getRow(1).values.slice(1));st.addRow([...values.slice(0,9),stagedId]);const edited=values.slice();edited[5]='120';st.addRow(edited);
+ preview=await request('/records/import/preview','POST',await bytes(stale));changed=await request('/records/'+target.id,'PUT',{...changed,comments:'manual edit after preview'});await request('/records/import/confirm','POST',{id:preview.id},409);rows=(await request('/records')).records;assert.ok(!rows.some(r=>r.id===stagedId));assert.equal(rows.find(r=>r.id===target.id).comments,'manual edit after preview');
+ const duplicate=new ExcelJS.Workbook(),du=duplicate.addWorksheet('Journal');du.addRow(source.getRow(1).values.slice(1));du.addRow(values);du.addRow(values);preview=await request('/records/import/preview','POST',await bytes(duplicate));assert.equal(preview.id,null);assert.equal(preview.errors[0].row,3);assert.equal((await request('/records')).total,4);
+ const invalid=new ExcelJS.Workbook(),iv=invalid.addWorksheet('Journal');iv.addRow(source.getRow(1).values.slice(1));iv.addRow(edited);const bad=values.slice();bad[1]='123';bad[9]=randomUUID();iv.addRow(bad);preview=await request('/records/import/preview','POST',await bytes(invalid));assert.equal(preview.id,null);assert.equal(preview.errors[0].row,3);assert.equal((await request('/records')).records.find(r=>r.id===target.id).sheet,'109.2');
+ console.log('PASS ID export/upsert: exact target with duplicate SUP, old/new preview, insert supplied ID, repeated-import no-op, creation metadata preserved, outside rows untouched, atomic rejection of duplicates/errors/stale preview.');
+}finally{if(child.exitCode===null&&child.signalCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGTERM')})}

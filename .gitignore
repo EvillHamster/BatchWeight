@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.env
+.postgres/
+*.log
+backups/
+artifacts/
+logs/
+
+# Secrets and database files never belong in source control.
+.env.*
+!.env.example
+*.dump
+*.backup
+*.bak
+
+# Local editor files, OS metadata and private key material.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+*.pfx
+*.p12
+
+
+test-data/
+
+tools/
+.remote-access.json
+
+scripts/test-react-bundled.mjs

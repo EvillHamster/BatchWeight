@@ -1,0 +1,10 @@
+import {z} from 'zod';
+import {roles} from './domain';
+export const passwordSchema=z.string().min(4,'Пароль должен содержать не менее 4 символов').max(128,'Пароль слишком длинный');
+export const loginSchema=z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,64}$/,'Логин: 3–64 латинские буквы, цифры, точка, дефис или подчёркивание');
+export const nameSchema=z.string().trim().min(1,'Введите имя').max(120,'Имя слишком длинное');
+export const newUserSchema=z.object({login:loginSchema,name:nameSchema,password:passwordSchema,role:z.enum(roles),confirmPassword:z.string().optional()}).refine(d=>d.confirmPassword===undefined||d.password===d.confirmPassword,{path:['confirmPassword'],message:'Пароли не совпадают'});
+export const setupSchema=z.object({login:loginSchema,name:nameSchema,password:passwordSchema,confirmPassword:z.string().optional()}).refine(d=>d.confirmPassword===undefined||d.password===d.confirmPassword,{path:['confirmPassword'],message:'Пароли не совпадают'});
+export const updateUserSchema=z.object({login:loginSchema.optional(),name:nameSchema,role:z.enum(roles),active:z.boolean(),password:passwordSchema.optional(),confirmPassword:z.string().optional(),version:z.number().int().positive()}).refine(d=>d.confirmPassword===undefined||(d.password??'')===d.confirmPassword,{path:['confirmPassword'],message:'Пароли не совпадают'});
+export const profileSchema=z.object({login:loginSchema,name:nameSchema,currentPassword:passwordSchema,password:z.string().max(128).default(''),confirmPassword:z.string().max(128).default('')}).strict().superRefine((d,ctx)=>{if(d.password!==d.confirmPassword)ctx.addIssue({code:'custom',path:['confirmPassword'],message:'Новый пароль и подтверждение не совпадают'});if(d.password&&d.password.length<4)ctx.addIssue({code:'custom',path:['password'],message:'Пароль должен содержать не менее 4 символов'})});
+export const loginInput=z.object({login:loginSchema,password:z.string().min(1,'Введите пароль').max(128)});

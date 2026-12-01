@@ -1,0 +1,21 @@
+[Unit]
+Description=BatchWeight web application
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=batchweight
+Group=batchweight
+WorkingDirectory=/opt/batchweight
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
