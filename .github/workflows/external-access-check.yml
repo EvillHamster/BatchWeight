@@ -9,58 +9,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check public DNS and HTTPS from another network
+      - name: Verify public page and protected journal from another network
         shell: python
         run: |
           import json, socket, urllib.request, urllib.error, urllib.parse, time, sys, re
-          base = "https://char-strip-baskets-biblical.trycloudflare.com"
+          base = "https://specified-wet-kent-sustainability.trycloudflare.com"
           host = urllib.parse.urlsplit(base).hostname
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args, **kwargs):
                   return None
           opener = urllib.request.build_opener(NoRedirect())
-          result = {"target": base, "network": "GitHub-hosted runner", "checks": []}
-          for attempt in range(3):
+          def request(path):
+              req = urllib.request.Request(base + path, headers={"User-Agent": "BatchWeight-external-check/1.0"})
+              try:
+                  response = opener.open(req, timeout=15)
+              except urllib.error.HTTPError as error:
+                  response = error
+              return response.code, response.read(1500000).decode("utf-8", "replace")
+          ok = False
+          for attempt in range(5):
+              result = {"target": base, "network": "GitHub-hosted runner", "attempt": attempt+1, "checks": []}
               try:
                   result["addresses"] = sorted(set(x[4][0] for x in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)))
-                  break
-              except OSError as e:
-                  result["dnsError"] = str(e)
-                  if attempt < 2:
-                      time.sleep(10)
-          if "addresses" not in result:
-              print(json.dumps(result, indent=2))
-              sys.exit(1)
-          ok = True
-          for path in ["/", "/api/health", "/api/records"]:
-              check = {"path": path}
-              try:
-                  request = urllib.request.Request(base + path, headers={"User-Agent": "BatchWeight-external-check/1.0"})
-                  try:
-                      response = opener.open(request, timeout=20)
-                  except urllib.error.HTTPError as error:
-                      response = error
-                  body = response.read(32768).decode("utf-8", "replace")
-                  if response.code >= 400:
-                      check["errorText"] = re.sub(r"<[^>]+>", " ", body)[:1800]
-                  location = response.headers.get("Location", "")
-                  redirect_host = urllib.parse.urlsplit(location).hostname
-                  check.update(status=response.code, redirectHost=redirect_host, cloudflareRay=bool(response.headers.get("CF-Ray")))
-                  gate = bool(redirect_host and (redirect_host.endswith(".cloudflareaccess.com") or redirect_host.endswith(".cloudflare.com") or redirect_host == "login.trycloudflare.com"))
-                  gate = gate or ("cloudflare access" in body.lower() and response.code == 200)
-                  if gate and location:
-                      with urllib.request.urlopen(location, timeout=20) as login_page:
-                          login_body = login_page.read(65536).decode("utf-8", "replace")
-                          check["loginPageStatus"] = login_page.status
-                          check["emailFormObserved"] = "email" in login_body.lower()
-                          gate = gate and login_page.status == 200 and check["emailFormObserved"]
-                  check["emailGateObserved"] = gate
-                  ok = ok and gate
+                  status, html = request("/")
+                  page_ok = status == 200 and 'id="root"' in html
+                  result["checks"].append({"path": "/", "status": status, "reactPage": page_ok})
+                  status, health_body = request("/api/health")
+                  health = json.loads(health_body) if status == 200 else {}
+                  health_ok = status == 200 and health.get("application") == "BatchWeight" and health.get("authentication") is True
+                  result["checks"].append({"path": "/api/health", "status": status, "validHealth": health_ok})
+                  status, body = request("/api/records")
+                  result["checks"].append({"path": "/api/records", "status": status, "anonymousAccessDenied": status == 401})
+                  protected = status == 401
+                  assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', html)
+                  assets_ok = len(assets) >= 2
+                  for asset in assets:
+                      status, body = request(asset)
+                      result["checks"].append({"path": asset, "status": status})
+                      assets_ok = assets_ok and status == 200
+                  ok = page_ok and health_ok and protected and assets_ok
               except Exception as error:
-                  check["error"] = str(error)
-                  ok = False
-              result["checks"].append(check)
+                  result["error"] = str(error)
+              if ok:
+                  break
+              if attempt < 4:
+                  time.sleep(5)
           print(json.dumps(result, indent=2))
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("External DNS/HTTPS check\n\n" + json.dumps(result, indent=2) + "\n")
+              summary.write("External public access verification\n\n" + json.dumps(result, indent=2) + "\n")
           sys.exit(0 if ok else 1)
