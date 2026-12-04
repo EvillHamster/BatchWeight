@@ -46,8 +46,14 @@ jobs:
                   location = response.headers.get("Location", "")
                   redirect_host = urllib.parse.urlsplit(location).hostname
                   check.update(status=response.code, redirectHost=redirect_host, cloudflareRay=bool(response.headers.get("CF-Ray")))
-                  gate = bool(redirect_host and (redirect_host.endswith(".cloudflareaccess.com") or redirect_host.endswith(".cloudflare.com")))
+                  gate = bool(redirect_host and (redirect_host.endswith(".cloudflareaccess.com") or redirect_host.endswith(".cloudflare.com") or redirect_host == "login.trycloudflare.com"))
                   gate = gate or ("cloudflare access" in body.lower() and response.code == 200)
+                  if gate and location:
+                      with urllib.request.urlopen(location, timeout=20) as login_page:
+                          login_body = login_page.read(65536).decode("utf-8", "replace")
+                          check["loginPageStatus"] = login_page.status
+                          check["emailFormObserved"] = "email" in login_body.lower()
+                          gate = gate and login_page.status == 200 and check["emailFormObserved"]
                   check["emailGateObserved"] = gate
                   ok = ok and gate
               except Exception as error:
