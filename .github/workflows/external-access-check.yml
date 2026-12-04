@@ -1,0 +1,58 @@
+name: External access check
+on:
+  push:
+    branches: [remote-access-check-20261204]
+permissions:
+  contents: read
+jobs:
+  external:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public DNS and HTTPS from another network
+        shell: python
+        run: |
+          import json, socket, urllib.request, urllib.error, urllib.parse, time, sys
+          base = "https://char-strip-baskets-biblical.trycloudflare.com"
+          host = urllib.parse.urlsplit(base).hostname
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          result = {"target": base, "network": "GitHub-hosted runner", "checks": []}
+          for attempt in range(3):
+              try:
+                  result["addresses"] = sorted(set(x[4][0] for x in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)))
+                  break
+              except OSError as e:
+                  result["dnsError"] = str(e)
+                  if attempt < 2:
+                      time.sleep(10)
+          if "addresses" not in result:
+              print(json.dumps(result, indent=2))
+              sys.exit(1)
+          ok = True
+          for path in ["/", "/api/health", "/api/records"]:
+              check = {"path": path}
+              try:
+                  request = urllib.request.Request(base + path, headers={"User-Agent": "BatchWeight-external-check/1.0"})
+                  try:
+                      response = opener.open(request, timeout=20)
+                  except urllib.error.HTTPError as error:
+                      response = error
+                  body = response.read(32768).decode("utf-8", "replace")
+                  location = response.headers.get("Location", "")
+                  redirect_host = urllib.parse.urlsplit(location).hostname
+                  check.update(status=response.code, redirectHost=redirect_host, cloudflareRay=bool(response.headers.get("CF-Ray")))
+                  gate = bool(redirect_host and (redirect_host.endswith(".cloudflareaccess.com") or redirect_host.endswith(".cloudflare.com")))
+                  gate = gate or ("cloudflare access" in body.lower() and response.code == 200)
+                  check["emailGateObserved"] = gate
+                  ok = ok and gate
+              except Exception as error:
+                  check["error"] = str(error)
+                  ok = False
+              result["checks"].append(check)
+          print(json.dumps(result, indent=2))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("External DNS/HTTPS check\n\n" + json.dumps(result, indent=2) + "\n")
+          sys.exit(0 if ok else 1)
