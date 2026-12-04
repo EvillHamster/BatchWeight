@@ -12,7 +12,7 @@ jobs:
       - name: Check public DNS and HTTPS from another network
         shell: python
         run: |
-          import json, socket, urllib.request, urllib.error, urllib.parse, time, sys
+          import json, socket, urllib.request, urllib.error, urllib.parse, time, sys, re
           base = "https://char-strip-baskets-biblical.trycloudflare.com"
           host = urllib.parse.urlsplit(base).hostname
           class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -41,6 +41,8 @@ jobs:
                   except urllib.error.HTTPError as error:
                       response = error
                   body = response.read(32768).decode("utf-8", "replace")
+                  if response.code >= 400:
+                      check["errorText"] = re.sub(r"<[^>]+>", " ", body)[:1800]
                   location = response.headers.get("Location", "")
                   redirect_host = urllib.parse.urlsplit(location).hostname
                   check.update(status=response.code, redirectHost=redirect_host, cloudflareRay=bool(response.headers.get("CF-Ray")))
